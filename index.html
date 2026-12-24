@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Decora l'Albero di Natale</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: linear-gradient(to bottom, #0f2027, #203a43, #2c5364);
+    color: #fff;
+    min-height: 100vh;
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 15px 10px;
+  }
+  #snowCanvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+  .container { position: relative; z-index: 2; width: 100%; max-width: 500px; text-align: center; }
+  h1 { font-size: 1.8rem; margin-bottom: 10px; text-shadow: 2px 2px 4px rgba(0,0,0,0.5); color: #ffeb3b; }
+  .stats {
+    display: flex; justify-content: space-between; background: rgba(255,255,255,0.1);
+    padding: 10px 15px; border-radius: 12px; margin-bottom: 15px; font-weight: bold; font-size: 1.1rem;
+    backdrop-filter: blur(5px); border: 1px solid rgba(255,255,255,0.2);
+  }
+  .stats span { color: #ffeb3b; }
+  #message { height: 24px; font-weight: bold; margin-bottom: 10px; font-size: 1.1rem; color: #a5d6a7; text-shadow: 1px 1px 2px #000; }
+  .tree-area {
+    position: relative; width: 100%; height: 380px; margin: 0 auto 20px;
+    background: radial-gradient(circle at bottom, rgba(255,255,255,0.15) 0%, transparent 70%);
+    border-bottom: 5px solid #fff; border-radius: 0 0 50% 50% / 0 0 20px 20px;
+  }
+  .tree { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); width: 280px; height: 320px; }
+  .layer {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    width: 0; height: 0; border-left: 140px solid transparent; border-right: 140px solid transparent;
+    border-bottom: 140px solid #1b5e20; filter: drop-shadow(0 5px 5px rgba(0,0,0,0.3));
+  }
+  .layer.top { bottom: 180px; border-left-width: 70px; border-right-width: 70px; border-bottom-width: 110px; border-bottom-color: #2e7d32; z-index: 3; }
+  .layer.mid { bottom: 90px; border-left-width: 110px; border-right-width: 110px; border-bottom-width: 130px; border-bottom-color: #388e3c; z-index: 2; }
+  .layer.bot { bottom: 0; border-left-width: 140px; border-right-width: 140px; border-bottom-width: 140px; border-bottom-color: #1b5e20; z-index: 1; }
+  .trunk { position: absolute; bottom: -25px; left: 50%; transform: translateX(-50%); width: 40px; height: 35px; background: #5d4037; border-radius: 4px; z-index: 0; }
+  .spot {
+    position: absolute; width: 44px; height: 44px; transform: translate(-50%, -50%);
+    border-radius: 50%; border: 2px dashed rgba(255,255,255,0.6); background: rgba(255,255,255,0.15);
+    display: flex; align-items: center; justify-content: center; font-size: 24px; cursor: pointer; z-index: 10;
+    transition: all 0.2s ease; animation: pulse 1.5s infinite alternate;
+  }
+  .spot:active { transform: translate(-50%, -50%) scale(0.9); }
+  .spot.filled { border: none; background: transparent; animation: none; text-shadow: 0 0 10px rgba(255,215,0,0.8), 2px 2px 4px rgba(0,0,0,0.5); cursor: default; }
+  .spot.wrong { animation: shake 0.4s ease-in-out; border-color: #f44336; background: rgba(244,67,54,0.3); }
+  @keyframes pulse { from { box-shadow: 0 0 0 0 rgba(255,255,255,0.4); } to { box-shadow: 0 0 0 8px rgba(255,255,255,0); } }
+  @keyframes shake { 0%,100%{transform:translate(-50%,-50%) rotate(0);} 25%{transform:translate(-60%,-50%) rotate(-10deg);} 75%{transform:translate(-40%,-50%) rotate(10deg);} }
+  .palette {
+    display: flex; justify-content: center; gap: 12px; flex-wrap: wrap;
+    background: rgba(0,0,0,0.3); padding: 15px; border-radius: 16px; margin-bottom: 20px;
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .deco-btn {
+    width: 60px; height: 60px; font-size: 32px; background: rgba(255,255,255,0.1);
+    border: 3px solid transparent; border-radius: 50%; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; transition: all 0.2s;
+    position: relative; user-select: none;
+  }
+  .deco-btn.selected { border-color: #ffeb3b; background: rgba(255,235,59,0.2); transform: scale(1.1); box-shadow: 0 0 15px rgba(255,235,59,0.5); }
+  .deco-btn.empty { opacity: 0.3; filter: grayscale(100%); pointer-events: none; }
+  .badge {
+    position: absolute; top: -5px; right: -5px; background: #d32f2f; color: white;
+    font-size: 14px; font-weight: bold; width: 22px; height: 22px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; border: 2px solid #fff;
+  }
+  .controls { display: flex; justify-content: center; gap: 15px; }
+  button.action {
+    background: linear-gradient(to bottom, #e53935, #b71c1c); color: white; border: none;
+    padding: 12px 28px; font-size: 1.1rem; font-weight: bold; border-radius: 30px; cursor: pointer;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.4); transition: transform 0.1s, box-shadow 0.1s;
+  }
+  button.action:active { transform: translateY(2px); box-shadow: 0 2px 5px rgba(0,0,0,0.4); }
+  button.action:disabled { background: #757575; cursor: not-allowed; opacity: 0.7; }
+</style>
+</head>
+<body>
+<canvas id="snowCanvas"></canvas>
+<div class="container">
+  <h1>🎄 Decora l'Albero 🎄</h1>
+  <div class="stats">
+    <div>Livello: <span id="level">1</span></div>
+    <div>Punti: <span id="score">0</span></div>
+    <div>Tempo: <span id="timer">--</span>s</div>
+  </div>
+  <div id="message">Premi Inizia per giocare!</div>
+  <div class="tree-area" id="treeArea">
+    <div class="tree">
+      <div class="layer bot"></div>
+      <div class="layer mid"></div>
+      <div class="layer top"></div>
+      <div class="trunk"></div>
+    </div>
+  </div>
+  <div class="palette" id="palette"></div>
+  <div class="controls">
+    <button id="startBtn" class="action">▶ Inizia Gioco</button>
+  </div>
+</div>
+<script>
+  const DECORATIONS = [
+    { id: 'star', icon: '⭐', name: 'Stella' },
+    { id: 'ball', icon: '🔴', name: 'Pallina' },
+    { id: 'light', icon: '💡', name: 'Luce' },
+    { id: 'bow', icon: '🎀', name: 'Fiocco' },
+    { id: 'bell', icon: '🔔', name: 'Campana' },
+    { id: 'candy', icon: '🍬', name: 'Caramella' }
+  ];
+  const SPOTS_CONFIG = [
+    { x: 50, y: 8, type: 'star' },
+    { x: 42, y: 25, type: 'ball' }, { x: 58, y: 25, type: 'light' },
+    { x: 35, y: 40, type: 'bow' }, { x: 50, y: 42, type: 'ball' }, { x: 65, y: 40, type: 'bell' },
+    { x: 30, y: 58, type: 'light' }, { x: 45, y: 60, type: 'candy' }, { x: 58, y: 58, type: 'ball' }, { x: 72, y: 58, type: 'bow' },
+    { x: 25, y: 78, type: 'ball' }, { x: 40, y: 80, type: 'light' }, { x: 55, y: 80, type: 'bell' }, { x: 70, y: 78, type: 'candy' }, { x: 82, y: 78, type: 'ball' }
+  ];
+  let level = 1, score = 0, timeLeft = 0, timerInterval = null;
+  let selectedDeco = null, inventory = {}, spots = [], isPlaying = false;
+  const els = {
+    level: document.getElementById('level'), score: document.getElementById('score'),
+    timer: document.getElementById('timer'), msg: document.getElementById('message'),
+    area: document.getElementById('treeArea'), palette: document.getElementById('palette'),
+    startBtn: document.getElementById('startBtn')
+  };
+  function initSnow() {
+    const canvas = document.getElementById('snowCanvas'), ctx = canvas.getContext('2d');
+    let w, h, flakes = [];
+    function resize() { w = canvas.width = window.innerWidth; h = canvas.height = window.innerHeight; }
+    window.addEventListener('resize', resize); resize();
+    for(let i=0; i<80; i++) flakes.push({ x: Math.random()*w, y: Math.random()*h, r: Math.random()*3+1, d: Math.random()*1+0.5 });
+    function draw() {
+      ctx.clearRect(0,0,w,h); ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.beginPath();
+      flakes.forEach(f => { ctx.moveTo(f.x, f.y); ctx.arc(f.x, f.y, f.r, 0, Math.PI*2, true); });
+      ctx.fill(); update(); requestAnimationFrame(draw);
+    }
+    function update() {
+      flakes.forEach(f => {
+        f.y += f.d; f.x += Math.sin(f.y * 0.01) * 0.5;
+        if(f.y > h) { f.y = -10; f.x = Math.random()*w; }
+      });
+    }
+    draw();
+  }
+  function setupLevel() {
+    clearInterval(timerInterval);
+    spots = []; inventory = {}; selectedDeco = null;
+    document.querySelectorAll('.spot').forEach(el => el.remove());
+    const numSpots = Math.min(5 + (level * 2), SPOTS_CONFIG.length);
+    const activeSpots = SPOTS_CONFIG.slice(0, numSpots);
+    activeSpots.forEach(cfg => {
+      inventory[cfg.type] = (inventory[cfg.type] || 0) + 1;
+      const spotEl = document.createElement('div');
+      spotEl.className = 'spot';
+      spotEl.style.left = cfg.x + '%'; spotEl.style.top = cfg.y + '%';
+      spotEl.dataset.type = cfg.type; spotEl.dataset.filled = 'false';
+      spotEl.addEventListener('click', () => handleSpotClick(spotEl));
+      els.area.appendChild(spotEl);
+      spots.push(spotEl);
+    });
+    renderPalette();
+    timeLeft = Math.max(15, 45 - (level * 3));
+    updateUI();
+    els.msg.textContent = `Livello ${level}: Piazza ${numSpots} decorazioni!`;
+    els.msg.style.color = '#a5d6a7';
+    isPlaying = true;
+    timerInterval = setInterval(() => {
+      timeLeft--; updateUI();
+      if(timeLeft <= 5) els.msg.style.color = '#ff5252';
+      if(timeLeft <= 0) gameOver(false);
+    }, 1000);
+  }
+  function renderPalette() {
+    els.palette.innerHTML = '';
+    DECORATIONS.forEach(deco => {
+      if(!inventory[deco.id] && inventory[deco.id] !== 0) return;
+      if(inventory[deco.id] === undefined) return;
+      const btn = document.createElement('div');
+      btn.className = 'deco-btn' + (selectedDeco === deco.id ? ' selected' : '') + (inventory[deco.id] === 0 ? ' empty' : '');
+      btn.innerHTML = `${deco.icon}<div class="badge">${inventory[deco.id]}</div>`;
+      btn.title = deco.name;
+      btn.addEventListener('click', () => {
+        if(!isPlaying || inventory[deco.id] === 0) return;
+        selectedDeco = deco.id; renderPalette();
+        els.msg.textContent = `Hai scelto: ${deco.name}. Tocca il punto giusto!`;
+        els.msg.style.color = '#fff';
+      });
+      els.palette.appendChild(btn);
+    });
+  }
+  function handleSpotClick(spotEl) {
+    if(!isPlaying || spotEl.dataset.filled === 'true') return;
+    if(!selectedDeco) {
+      els.msg.textContent = '⚠️ Scegli prima una decorazione in basso!';
+      els.msg.style.color = '#ffeb3b'; return;
+    }
+    if(selectedDeco === spotEl.dataset.type) {
+      spotEl.dataset.filled = 'true';
+      spotEl.classList.add('filled');
+      const deco = DECORATIONS.find(d => d.id === selectedDeco);
+      spotEl.textContent = deco.icon;
+      inventory[selectedDeco]--;
+      score += 100 + (timeLeft * 2);
+      els.msg.textContent = '✨ Perfetto! +100 punti'; els.msg.style.color = '#a5d6a7';
+      if(inventory[selectedDeco] === 0) selectedDeco = null;
+      renderPalette(); updateUI(); checkWin();
+    } else {
+      spotEl.classList.add('wrong');
+      score = Math.max(0, score - 30);
+      timeLeft = Math.max(0, timeLeft - 2);
+      els.msg.textContent = '❌ Posto sbagliato! -30 punti, -2s'; els.msg.style.color = '#ff5252';
+      updateUI();
+      setTimeout(() => spotEl.classList.remove('wrong'), 400);
+      if(timeLeft <= 0) gameOver(false);
+    }
+  }
+  function checkWin() {
+    if(spots.every(s => s.dataset.filled === 'true')) {
+      clearInterval(timerInterval); isPlaying = false;
+      const bonus = timeLeft * 10; score += bonus; updateUI();
+      els.msg.textContent = `🎉 Livello ${level} completato! Bonus tempo: +${bonus}`;
+      els.msg.style.color = '#ffeb3b';
+      els.startBtn.textContent = '▶ Livello Successivo';
+      els.startBtn.disabled = false;
+      level++;
+    }
+  }
+  function gameOver(win) {
+    clearInterval(timerInterval); isPlaying = false;
+    els.msg.textContent = `⏰ Tempo scaduto! Punteggio finale: ${score}`;
+    els.msg.style.color = '#ff5252';
+    els.startBtn.textContent = '🔄 Ricomincia da Livello 1';
+    els.startBtn.disabled = false;
+    level = 1;
+  }
+  function updateUI() {
+    els.level.textContent = level; els.score.textContent = score; els.timer.textContent = timeLeft;
+  }
+  els.startBtn.addEventListener('click', () => {
+    if(els.startBtn.textContent.includes('Ricomincia') || els.startBtn.textContent.includes('Inizia')) {
+      score = 0; level = 1;
+    }
+    els.startBtn.disabled = true;
+    els.startBtn.textContent = '🎄 Decorando...';
+    setupLevel();
+  });
+  initSnow(); updateUI();
+</script>
+</body>
+</html>
